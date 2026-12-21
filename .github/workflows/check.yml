@@ -1,0 +1,29 @@
+name: Check process cache growth
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    name: Process cache on ${{ matrix.line }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - line: master
+            revision: a1353848ba1b660320e90cefea782c3fba272c00
+          - line: v1.8.0
+            revision: b404c4c6316760fa7bc415509d3f8d747f7dc9cc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify source and compile the regression test
+        env:
+          REVISION: ${{ matrix.revision }}
+        run: docker build --build-arg REVISION="$REVISION" --tag cache-test .
+      - name: Assert bounded process cache growth
+        run: docker run --rm --network none --cpus 2 --memory 4g --pids-limit 1000 cache-test
